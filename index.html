@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tesla BLE 胎压监测 (Bluefy / Web Bluetooth)</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #1c2430;
+      --muted: #667385;
+      --border: #e2e7ef;
+      --blue: #0a66ff;
+      --green: #16a34a;
+      --orange: #ea580c;
+      --red: #dc2626;
+      --indigo: #4f46e5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 11px;
+      background: #e8f0ff;
+      color: var(--blue);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .status-bar {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+    button.secondary {
+      background: #eef4ff;
+      color: var(--blue);
+      border-color: #c7dcff;
+    }
+    button.danger {
+      color: var(--red);
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+    button.small {
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .dev-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #9ca3af;
+      display: inline-block;
+    }
+    .dot.on { background: var(--green); }
+    .sub-info {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    select {
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      background: #f8fafc;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .metric {
+      background: #f7f9fc;
+      border-radius: 8px;
+      padding: 8px 6px;
+    }
+    .metric .k {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .metric .v {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .v.blue { color: var(--blue); }
+    .v.indigo { color: var(--indigo); }
+    .v.orange { color: var(--orange); }
+    .v.green { color: var(--green); }
+    .v.red { color: var(--red); }
+    .history {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      background: #f7f9fc;
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    details {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      border-top: 1px dashed var(--border);
+      padding-top: 6px;
+    }
+    details pre {
+      margin: 6px 0 0;
+      white-space: pre-wrap;
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #334155;
+      background: #f8fafc;
+      padding: 6px;
+      border-radius: 6px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 28px 12px;
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>
+      <span>Tesla BLE 胎压监测</span>
+      <span class="badge" id="envBadge">检测环境中...</span>
+    </h1>
+    <div class="status-bar" id="statusBar">
+      远离车辆甩动传感器 15 秒唤醒后，点击下方按钮连接（可重复点击以同时连接 4 颗）。
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" id="btnConnectAll">连接传感器 (Bluefy 推荐)</button>
+      <button class="secondary" id="btnConnect022B">仅筛 0x022B (电脑/安卓)</button>
+      <button class="small" id="btnDownloadCsv">导出 CSV (<span id="csvCount">0</span>)</button>
+      <button class="small" id="btnCopyCsv">复制 CSV</button>
+    </div>
+
+    <div class="controls">
+      <label><input type="checkbox" id="chkPsi" /> PSI 单位</label>
+      <label><input type="checkbox" id="chkAutoRefresh" checked /> 75s 静默重连刷新</label>
+      <span>大气压: <strong id="lblAtm">101.3</strong> kPa</span>
+      <button class="small" id="btnAtmStd">标准 101.3</button>
+      <button class="small" id="btnAtm104">104.0 归零</button>
+    </div>
+  </div>
+
+  <div id="sensorList"></div>
+
+  <script>
+    const TESLA_SERVICE_UUID = '00000211-b2d1-43f0-9b88-960cebf8b91e';
+    const TESLA_INDICATE_UUID = '00000213-b2d1-43f0-9b88-960cebf8b91e';
+    const GAP_SERVICE_UUID = 0x1800;
+    const GAP_NAME_CHAR_UUID = 0x2a00;
+    const TESLA_COMPANY_ID = 0x022b;
+    const BAR_TO_PSI = 14.5038;
+    const IDLE_RECONNECT_SEC = 75;
+
+    let atmosphericKpa = 101.325;
+    let usePsi = false;
+    let autoRefreshOnIdle = true;
+    const sensors = new Map();
+    const csvRows = [
+      'timestamp,device_id,wheel,msg_type,gauge_bar,gauge_psi,abs_kpa,temp_c,voltage_v,raw_hex'
+    ];
+
+    const statusBar = document.getElementById('statusBar');
+    const envBadge = document.getElementById('envBadge');
+    const sensorListEl = document.getElementById('sensorList');
+    const csvCountEl = document.getElementById('csvCount');
+    const lblAtm = document.getElementById('lblAtm');
+
+    if (navigator.bluetooth) {
+      envBadge.textContent = 'Web BLE 就绪';
+      envBadge.style.background = '#dcfce7';
+      envBadge.style.color = '#15803d';
+    } else {
+      envBadge.textContent = '当前浏览器不支持 BLE';
+      envBadge.style.background = '#fee2e2';
+      envBadge.style.color = '#b91c1c';
+      statusBar.textContent = '检测到当前浏览器不支持 Web Bluetooth，请使用 iPhone 上的 Bluefy 或电脑/安卓 Chrome 通过 HTTPS 打开本页。';
+    }
+
+    function setStatus(msg) {
+      statusBar.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    }
+
+    function toHex(bytes) {
+      return Array.from(bytes, b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+    }
+
+    // --- 零依赖 VCSEC Protobuf 解析器（严格分流 #28 / #29 / #34） ---
+    function readVarint(bytes, offset) {
+      let result = 0n;
+      let shift = 0n;
+      while (offset < bytes.length) {
+        const b = BigInt(bytes[offset++]);
+        result |= (b & 0x7fn) << shift;
+        if ((b & 0x80n) === 0n) return { value: result, nextOffset: offset };
+        shift += 7n;
+        if (shift >= 64n) return null;
+      }
+      return null;
+    }
+
+    function decodeZigZag(valBigInt) {
+      return Number((valBigInt >> 1n) ^ -(valBigInt & 1n));
+    }
+
+    function decodeProtobuf(bytes, depth = 0) {
+      if (depth > 4) return [];
+      const fields = [];
+      let offset = 0;
+      while (offset < bytes.length) {
+        const tagRes = readVarint(bytes, offset);
+        if (!tagRes) break;
+        offset = tagRes.nextOffset;
+        const fieldNum = Number(tagRes.value >> 3n);
+        const wireType = Number(tagRes.value & 7n);
+        if (fieldNum <= 0) break;
+
+        if (wireType === 0) {
+          const valRes = readVarint(bytes, offset);
+          if (!valRes) break;
+          offset = valRes.nextOffset;
+          fields.push({ field: fieldNum, type: 'varint', uint: Number(valRes.value), sint: decodeZigZag(valRes.value) });
+        } else if (wireType === 2) {
+          const lenRes = readVarint(bytes, offset);
+          if (!lenRes) break;
+          offset = lenRes.nextOffset;
+          const len = Number(lenRes.value);
+          if (len < 0 || offset + len > bytes.length) break;
+          const sub = bytes.slice(offset, offset + len);
+          offset += len;
+          fields.push({ field: fieldNum, type: 'bytes', raw: sub, hex: toHex(sub), nested: decodeProtobuf(sub, depth + 1) });
+        } else if (wireType === 5 && offset + 4 <= bytes.length) {
+          offset += 4;
+        } else if (wireType === 1 && offset + 8 <= bytes.length) {
+          offset += 8;
+        } else {
+          break;
+        }
+      }
+      return fields;
+    }
+
+    function findField(list, num, type) {
+      return list.find(f => f.field === num && (!type || f.type === type));
+    }
+
+    function parseVcsecTpms(rawBytes) {
+      let payload = rawBytes;
+      // 仅当长度严格匹配时剥离 2 字节大端长度头，默认直接按裸 Protobuf 解析
+      if (payload.length >= 4 && ((payload[0] << 8) | payload[1]) === payload.length - 2) {
+        payload = payload.slice(2);
+      }
+
+      const root = decodeProtobuf(payload);
+      const unsignedMsg = findField(root, 2, 'bytes');
+      if (!unsignedMsg) return { kind: 'Other', rawHex: toHex(payload) };
+
+      const subs = unsignedMsg.nested;
+
+      // #28: TPData
+      const tpData = findField(subs, 28, 'bytes');
+      if (tpData) {
+        const fP = findField(tpData.nested, 1, 'varint');
+        const fT = findField(tpData.nested, 2, 'varint');
+        return {
+          kind: 'TPData',
+          absKpa: fP ? fP.uint : null,
+          tempC: fT ? fT.sint : null
+        };
+      }
+
+      // #29: TPWheelUnitInfo
+      const unitInfo = findField(subs, 29, 'bytes');
+      if (unitInfo) {
+        const fTi = findField(unitInfo.nested, 1, 'bytes');
+        const fMlx = findField(unitInfo.nested, 2, 'bytes');
+        const fMv = findField(unitInfo.nested, 3, 'varint');
+        return {
+          kind: 'TPWheelUnitInfo',
+          tiCRC: fTi ? fTi.hex : '',
+          mlxCRC: fMlx ? fMlx.hex : '',
+          voltageMV: fMv ? fMv.uint : null
+        };
+      }
+
+      // #34: ConnectionMetrics
+      const metrics = findField(subs, 34, 'bytes');
+      if (metrics) {
+        const fGood = findField(metrics.nested, 1, 'varint');
+        const fMiss = findField(metrics.nested, 2, 'varint');
+        const fErr = findField(metrics.nested, 3, 'varint');
+        return {
+          kind: 'ConnectionMetrics',
+          good: fGood ? fGood.uint : 0,
+          missed: fMiss ? fMiss.uint : 0,
+          errors: fErr ? fErr.uint : 0
+        };
+      }
+
+      return { kind: 'Other', rawHex: toHex(payload) };
+    }
+
+    function calcGaugeBar(absKpa) {
+      if (absKpa === null || absKpa === undefined) return null;
+      return Math.max(0, (absKpa - atmosphericKpa) / 100);
+    }
+
+    function appendCsv(s, msgType, rawHex) {
+      const ts = new Date().toISOString().slice(0, 19);
+      const gBar = calcGaugeBar(s.absKpa);
+      const row = [
+        ts,
+        s.id.slice(0, 8),
+        s.wheel,
+        msgType,
+        gBar !== null ? gBar.toFixed(2) : '',
+        gBar !== null ? (gBar * BAR_TO_PSI).toFixed(1) : '',
+        s.absKpa ?? '',
+        s.tempC !== null ? s.tempC.toFixed(1) : '',
+        s.voltageMV !== null ? (s.voltageMV / 1000).toFixed(3) : '',
+        `"${rawHex}"`
+      ].join(',');
+      csvRows.push(row);
+      csvCountEl.textContent = String(csvRows.length - 1);
+    }
+
+    // --- 蓝牙连接与订阅 ---
+    async function requestAndConnect(filterBy022B) {
+      if (!navigator.bluetooth) {
+        alert('当前浏览器不支持 Web Bluetooth，请在 iPhone 上安装并用 Bluefy 浏览器打开本页面。');
+        return;
+      }
+
+      try {
+        setStatus(filterBy022B
+          ? '正在按厂商码 0x022B 搜索特斯拉传感器...'
+          : '正在打开蓝牙设备列表，请选择强信号的匿名/Unknown 传感器...');
+
+        const options = filterBy022B
+          ? {
+              filters: [{ manufacturerData: [{ companyIdentifier: TESLA_COMPANY_ID }] }],
+              optionalServices: [TESLA_SERVICE_UUID, GAP_SERVICE_UUID]
+            }
+          : {
+              acceptAllDevices: true,
+              optionalServices: [TESLA_SERVICE_UUID, GAP_SERVICE_UUID]
+            };
+
+        const device = await navigator.bluetooth.requestDevice(options);
+        let entry = sensors.get(device.id);
+        if (!entry) {
+          entry = {
+            id: device.id,
+            device,
+            name: device.name || 'Tesla TPMS',
+            wheel: '未分配',
+            connected: false,
+            stateText: '正在连接...',
+            absKpa: null,
+            tempC: null,
+            history: [],
+            voltageMV: null,
+            tiCRC: '',
+            mlxCRC: '',
+            good: 0,
+            missed: 0,
+            errors: 0,
+            packetCount: 0,
+            connectedAt: null,
+            lastTpAt: null,
+            lastMsgType: '',
+            lastRawHex: '',
+            manualDisconnect: false,
+            reconnecting: false
+          };
+          sensors.set(device.id, entry);
+
+          device.addEventListener('gattserverdisconnected', () => {
+            entry.connected = false;
+            if (!entry.manualDisconnect && entry.reconnecting) {
+              entry.stateText = '2 秒后自动重连刷新快照...';
+              render();
+              setTimeout(() => connectEntry(entry), 2000);
+            } else {
+              entry.stateText = '已断开（等待唤醒或点重连）';
+              render();
+            }
+          });
+        }
+
+        entry.manualDisconnect = false;
+        await connectEntry(entry);
+      } catch (err) {
+        if (err && err.name === 'NotFoundError') {
+          setStatus('已取消设备选择。');
+        } else {
+          setStatus(`扫描或连接失败：${err.message || err}`);
+        }
+      }
+    }
+
+    async function connectEntry(entry) {
+      entry.reconnecting = false;
+      entry.stateText = '正在建立 GATT 连接...';
+      render();
+
+      try {
+        const server = await entry.device.gatt.connect();
+        entry.connected = true;
+        entry.connectedAt = Date.now();
+        entry.stateText = '已连接 · 正在发现 00000211 服务...';
+        render();
+
+        // 尝试读取真实设备名 (tsTPMS)
+        try {
+          const gapSvc = await server.getPrimaryService(GAP_SERVICE_UUID);
+          const nameChar = await gapSvc.getCharacteristic(GAP_NAME_CHAR_UUID);
+          const val = await nameChar.readValue();
+          const decoded = new TextDecoder().decode(val).replace(/\0/g, '').trim();
+          if (decoded) entry.name = decoded;
+        } catch (_) {}
+
+        const service = await server.getPrimaryService(TESLA_SERVICE_UUID);
+        const indicateChar = await service.getCharacteristic(TESLA_INDICATE_UUID);
+
+        if (!entry.listenerBound) {
+          indicateChar.addEventListener('characteristicvaluechanged', (ev) => {
+            const bytes = new Uint8Array(ev.target.value.buffer);
+            handlePacket(entry, bytes);
+          });
+          entry.listenerBound = true;
+        }
+
+        await indicateChar.startNotifications();
+        entry.stateText = '已连接 · 监听遥测中';
+        setStatus(`已成功连接 ${entry.name} (${entry.id.slice(0, 8)})`);
+        render();
+      } catch (err) {
+        entry.connected = false;
+        entry.stateText = `连接失败: ${err.message || err}`;
+        setStatus(`连接 ${entry.name} 失败：确认所选设备为特斯拉胎压传感器且处于唤醒状态。`);
+        render();
+      }
+    }
+
+    function handlePacket(entry, bytes) {
+      const rawHex = toHex(bytes);
+      const parsed = parseVcsecTpms(bytes);
+      entry.packetCount += 1;
+      entry.lastRawHex = rawHex;
+      entry.lastMsgType = parsed.kind;
+
+      if (parsed.kind === 'TPData') {
+        entry.lastTpAt = Date.now();
+        if (parsed.absKpa !== null) {
+          entry.absKpa = parsed.absKpa;
+          entry.history.push(parsed.absKpa);
+          if (entry.history.length > 12) entry.history.shift();
+        }
+        if (parsed.tempC !== null) entry.tempC = parsed.tempC;
+      } else if (parsed.kind === 'TPWheelUnitInfo') {
+        entry.tiCRC = parsed.tiCRC;
+        entry.mlxCRC = parsed.mlxCRC;
+        if (parsed.voltageMV !== null) entry.voltageMV = parsed.voltageMV;
+      } else if (parsed.kind === 'ConnectionMetrics') {
+        entry.good = parsed.good;
+        entry.missed = parsed.missed;
+        entry.errors = parsed.errors;
+      }
+
+      appendCsv(entry, parsed.kind, rawHex);
+      render();
+    }
+
+    // --- 心跳刷新与 75 秒静默重连 ---
+    setInterval(() => {
+      const now = Date.now();
+      let needRender = false;
+      for (const entry of sensors.values()) {
+        if (entry.connected) {
+          needRender = true;
+          if (autoRefreshOnIdle) {
+            const ref = entry.lastTpAt || entry.connectedAt || now;
+            if ((now - ref) / 1000 >= IDLE_RECONNECT_SEC && !entry.reconnecting) {
+              entry.reconnecting = true;
+              entry.stateText = '静默超时，断开重连刷新快照...';
+              try { entry.device.gatt.disconnect(); } catch (_) {}
+            }
+          }
+        }
+      }
+      if (needRender) render();
+    }, 1000);
+
+    // --- UI 渲染 ---
+    function render() {
+      if (sensors.size === 0) {
+        sensorListEl.innerHTML = `
+          <div class="empty">
+            尚未连接任何胎压传感器<br/>
+            1. 远离车辆甩动传感器 15 秒唤醒<br/>
+            2. 点击顶部「连接传感器 (Bluefy 推荐)」<br/>
+            3. 在弹窗中选择近距离新出现的匿名设备
+          </div>`;
+        return;
+      }
+
+      const now = Date.now();
+      const cards = [];
+      for (const s of sensors.values()) {
+        const gBar = calcGaugeBar(s.absKpa);
+        const gaugeText = gBar === null
+          ? '--'
+          : (usePsi ? `${(gBar * BAR_TO_PSI).toFixed(1)} PSI` : `${gBar.toFixed(2)} bar`);
+        const absText = s.absKpa !== null ? `${s.absKpa} kPa` : '--';
+        const tempText = s.tempC !== null ? `${s.tempC.toFixed(1)} °C` : '--';
+        const voltText = s.voltageMV !== null ? `${(s.voltageMV / 1000).toFixed(3)} V` : '--';
+        const voltClass = s.voltageMV === null ? '' : (s.voltageMV >= 3000 ? 'green' : (s.voltageMV >= 2700 ? 'orange' : 'red'));
+
+        const idleSec = s.lastTpAt ? Math.max(0, Math.floor((now - s.lastTpAt) / 1000)) : null;
+        const totalEvt = s.good + s.missed;
+        const lossStr = totalEvt > 0 ? `${((s.missed / totalEvt) * 100).toFixed(2)}%` : '--';
+
+        const historyHtml = s.history.length > 0
+          ? `<div class="history">
+               <span>轨迹(kPa): ${s.history.join(' → ')}</span>
+               <button class="small" onclick="clearHistory('${s.id}')">清除</button>
+             </div>`
+          : '';
+
+        cards.push(`
+          <div class="card">
+            <div class="card-top">
+              <div>
+                <div class="dev-title">
+                  <span class="dot ${s.connected ? 'on' : ''}"></span>
+                  <span>${s.name}</span>
+                </div>
+                <div class="sub-info">${s.stateText} · ID: ${s.id.slice(0, 8)}</div>
+              </div>
+              <select onchange="setWheel('${s.id}', this.value)">
+                ${['未分配', '左前 FL', '右前 FR', '左后 RL', '右后 RR']
+                  .map(w => `<option value="${w}" ${s.wheel === w ? 'selected' : ''}>${w}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="metrics">
+              <div class="metric"><div class="k">表压</div><div class="v blue">${gaugeText}</div></div>
+              <div class="metric"><div class="k">绝对压</div><div class="v indigo">${absText}</div></div>
+              <div class="metric"><div class="k">胎温</div><div class="v orange">${tempText}</div></div>
+              <div class="metric"><div class="k">电池</div><div class="v ${voltClass}">${voltText}</div></div>
+            </div>
+
+            ${historyHtml}
+
+            <div class="card-actions">
+              <div>
+                ${s.connected
+                  ? `<button class="small danger" onclick="disconnectById('${s.id}')">断开</button>`
+                  : `<button class="small primary" onclick="reconnectById('${s.id}')">重连</button>`}
+              </div>
+              <div>收包 ${s.packetCount} ${idleSec !== null ? `| 温压静音 ${idleSec}s` : ''}</div>
+            </div>
+
+            <details>
+              <summary>硬件诊断与最新原始帧</summary>
+              <pre>TI CRC  : ${s.tiCRC || '--'}
+MLX CRC : ${s.mlxCRC || '--'}
+链路统计 : 成功 ${s.good} | 丢包 ${s.missed} (${lossStr}) | 异常 ${s.errors}
+最新帧 [${s.lastMsgType || '--'}]: ${s.lastRawHex || '--'}</pre>
+            </details>
+          </div>
+        `);
+      }
+      sensorListEl.innerHTML = cards.join('');
+    }
+
+    window.setWheel = (id, val) => { const s = sensors.get(id); if (s) s.wheel = val; };
+    window.clearHistory = (id) => { const s = sensors.get(id); if (s) { s.history = []; render(); } };
+    window.disconnectById = (id) => {
+      const s = sensors.get(id);
+      if (s) { s.manualDisconnect = true; s.reconnecting = false; try { s.device.gatt.disconnect(); } catch (_) {} }
+    };
+    window.reconnectById = (id) => {
+      const s = sensors.get(id);
+      if (s) { s.manualDisconnect = false; connectEntry(s); }
+    };
+
+    document.getElementById('btnConnectAll').addEventListener('click', () => requestAndConnect(false));
+    document.getElementById('btnConnect022B').addEventListener('click', () => requestAndConnect(true));
+    document.getElementById('chkPsi').addEventListener('change', e => { usePsi = e.target.checked; render(); });
+    document.getElementById('chkAutoRefresh').addEventListener('change', e => { autoRefreshOnIdle = e.target.checked; });
+    document.getElementById('btnAtmStd').addEventListener('click', () => { atmosphericKpa = 101.325; lblAtm.textContent = '101.3'; render(); });
+    document.getElementById('btnAtm104').addEventListener('click', () => { atmosphericKpa = 104.0; lblAtm.textContent = '104.0'; render(); });
+
+    document.getElementById('btnDownloadCsv').addEventListener('click', () => {
+      const blob = new Blob([csvRows.join('\n') + '\n'], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tesla_tpms_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    document.getElementById('btnCopyCsv').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(csvRows.join('\n') + '\n');
+        setStatus(`已复制 ${csvRows.length - 1} 条 CSV 记录到剪贴板。`);
+      } catch (e) {
+        alert('复制失败，请使用「导出 CSV」按钮。');
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
